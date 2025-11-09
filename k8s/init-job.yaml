@@ -1,0 +1,31 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bidding-db-init
+  namespace: bidding-app
+spec:
+  template:
+    metadata:
+      name: db-init
+    spec:
+      containers:
+      - name: init-db
+        image: bidding-app:latest
+        command: ["node", "server/dist/scripts/init-db.js"]
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: bidding-secrets
+              key: DATABASE_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: bidding-secrets
+              key: REDIS_URL
+        envFrom:
+        - configMapRef:
+            name: bidding-config
+      restartPolicy: OnFailure
+  backoffLimit: 3
+

@@ -1,0 +1,81 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bidding-app
+  namespace: bidding-app
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: bidding-app
+  template:
+    metadata:
+      labels:
+        app: bidding-app
+    spec:
+      containers:
+      - name: bidding-app
+        image: bidding-app:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: bidding-secrets
+              key: DATABASE_URL
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: bidding-secrets
+              key: REDIS_URL
+        envFrom:
+        - configMapRef:
+            name: bidding-config
+        livenessProbe:
+          httpGet:
+            path: /live
+            port: 8080
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          timeoutSeconds: 5
+          failureThreshold: 3
+        readinessProbe:
+          httpGet:
+            path: /ready
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bidding-app-service
+  namespace: bidding-app
+  annotations:
+    # Enable session affinity for WebSocket connections
+    service.kubernetes.io/session-affinity: ClientIP
+spec:
+  selector:
+    app: bidding-app
+  sessionAffinity: ClientIP
+  sessionAffinityConfig:
+    clientIP:
+      timeoutSeconds: 10800  # 3 hours
+  ports:
+  - port: 80
+    targetPort: 8080
+    name: http
+  type: LoadBalancer
+
